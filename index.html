@@ -19,6 +19,8 @@
 .bit{position:absolute;top:-12px;width:8px;height:14px;pointer-events:none;animation:fall 1.8s ease-in forwards}@keyframes fall{to{transform:translateY(420px) rotate(720deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){.bit{display:none}}
 @media(prefers-reduced-motion:reduce){#streakD[open],.flame{animation:none}}
+#link{flex:1;min-width:0;width:0}#preset{max-width:8rem}.go{padding:.6rem .8rem;border:1px solid var(--line);border-radius:99px;color:var(--accent);font-weight:600;text-decoration:none}
+.stack{display:grid;gap:.5rem}#fcode{flex:1;min-width:0}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 main{max-width:42rem;margin:auto;padding:1rem .75rem 2rem}
@@ -53,14 +55,19 @@ dialog>img,#preview{width:100%;max-height:60vh;object-fit:contain}
 <section><div class="row" id="bar"><div><button data-view="today">Today</button> <button data-view="history">History</button> <button data-view="calendar">Calendar</button></div><button id="snap" class="primary">Snap</button></div>
 <div id="today"><div class="row"><h2>Your tasks</h2><span id="sum" class="muted"></span></div><ul id="list"></ul></div>
 <div id="history" hidden></div><div id="calendar" hidden><div class="row"><button id="prev" aria-label="Previous month">‹</button><b id="month"></b><button id="next" aria-label="Next month">›</button></div><div id="cal" class="cal"></div><small>Darker days mean more tasks done.</small></div></section>
+<section><h2>Friends</h2><small id="fmsg" role="status"></small>
+<div id="auth" class="stack"><input id="fname" placeholder="Nickname (new accounts)" maxlength="30"><input id="femail" type="email" placeholder="Email" autocomplete="email"><input id="fpass" type="password" placeholder="Password (6+ characters)"><button id="signin" class="primary">Sign in</button><button id="signup">Create account</button></div>
+<div id="social" hidden><p>Your friend code: <b id="mycode"></b></p><div class="row"><input id="fcode" placeholder="Friend’s code" aria-label="Friend’s code" maxlength="8"><button id="addf" class="primary">Add friend</button></div><h3>This week’s leaderboard</h3><ul id="board"></ul><button id="signout">Sign out</button></div></section>
 <section><h3>Backup</h3><div class="row"><button id="backup">Save backup</button><button id="restore">Restore backup</button></div><small id="bmsg" role="status">Your history is saved on this device only.</small></section><input id="file" type="file" accept=".json,application/json" hidden>
 <p style="text-align:center"><a href="https://www.ea.com/ea-sports-fc/ultimate-team/web-app/" target="_blank" rel="noopener" style="display:inline-block;padding:.75rem 1rem;color:var(--accent);font-weight:600">Open the EA FC Web App</a></p>
 </main>
 <input id="camera" type="file" accept="image/*" hidden>
 <dialog id="streakD"><div class="flame" aria-hidden="true">🔥</div><h2 id="sNum"></h2><p id="sText"></p><button class="close primary">Keep it going</button></dialog>
 <dialog id="snapD"><div class="row"><h2>Save photo</h2><button class="close" aria-label="Close">×</button></div><img id="preview" alt="Photo ready to attach"><label for="assign">Which task is this for?</label><select id="assign"></select><button id="flip">Flip photo</button> <button id="save" class="primary">Save photo</button></dialog>
-<dialog id="taskD"><div class="row"><h2 id="dName"></h2><button class="close" aria-label="Close">×</button></div><p id="stats"></p><div class="row"><input id="rename" maxlength="60" aria-label="Task name"><button id="renameB">Rename</button></div><h3>Planned days</h3><div id="week" class="week"></div><small>Untap a day to make it a rest day. Rest days don’t break your streak.</small><h3>Last 14 days</h3><div id="dGraph" class="chart" role="img"></div><div class="row muted"><span class="start"></span><span>Today</span></div><h3>Photo history</h3><div id="dPhotos" class="photos"></div><p><button id="del" class="danger">Delete task</button></p></dialog>
+<dialog id="taskD"><div class="row"><h2 id="dName"></h2><button class="close" aria-label="Close">×</button></div><p id="stats"></p><div class="row"><input id="rename" maxlength="60" aria-label="Task name"><button id="renameB">Rename</button></div><h3>App link</h3><div class="row"><select id="preset" aria-label="Choose an app"><option value="">Choose app</option><option value="https://www.strava.com">Strava</option><option value="https://www.duolingo.com">Duolingo</option><option value="https://open.spotify.com">Spotify</option><option value="https://www.youtube.com">YouTube</option></select><input id="link" type="url" aria-label="Link address" placeholder="https://"><button id="linkB">Save</button></div><small id="linkMsg" role="status"></small>
+<h3>Planned days</h3><div id="week" class="week"></div><small>Untap a day to make it a rest day. Rest days don’t break your streak.</small><h3>Last 14 days</h3><div id="dGraph" class="chart" role="img"></div><div class="row muted"><span class="start"></span><span>Today</span></div><h3>Photo history</h3><div id="dPhotos" class="photos"></div><p><button id="del" class="danger">Delete task</button></p></dialog>
 <dialog id="photoD"><div class="row"><h2 id="pName"></h2><button class="close" aria-label="Close">×</button></div><img id="full" alt=""><p id="pDate" class="muted"></p></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id),pad=n=>String(n).padStart(2,'0');
 const dayKey=(off=0)=>{const d=new Date();d.setDate(d.getDate()+off);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -68,7 +75,7 @@ const nice=k=>new Date(k+'T12:00').toLocaleDateString(undefined,{day:'numeric',m
 let swapped=false,tasks=[],db,view='today',openId,pending,captureId,captureDay;
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 function save(){
-  render();
+  render();window.onSaved&&onSaved();
   try{const tx=db.transaction('s','readwrite');tx.objectStore('s').put(tasks,'tasks');tx.onabort=tx.onerror=()=>$('notice').textContent='Could not save. Your device may be out of space.'}
   catch(e){$('notice').textContent='This browser is not saving your changes.'}
 }
@@ -136,7 +143,9 @@ function render(){
     const li=el('li',undefined,'row'),name=el('button',t.name,'link'),done=today in t.days,a=el('button',done?'Done ✓':'Add photo');
     name.append(el('small',streak(t)+'-day streak'+(planned(t,today)?'':' · rest day')));name.onclick=()=>{openId=t.id;$('del').textContent='Delete task';detail();$('taskD').showModal()};
     a.onclick=()=>{if(dayKey() in t.days){delete t.days[dayKey()];save()}else capture(t.id)};
-    li.append(name,a);return li}));
+    li.append(name);
+    if(/^https:\/\//i.test(t.link||'')){const g=el('a','Open','go');g.href=t.link;g.target='_blank';g.rel='noopener';g.setAttribute('aria-label','Open the app for '+t.name);li.append(g)}
+    li.append(a);return li}));
   if(!tasks.length)$('list').append(el('li','Add your first task, then take a photo to mark it done.','muted'));
   const all=[...new Set(tasks.flatMap(t=>Object.keys(t.days)))].sort().reverse();
   $('history').replaceChildren(el('h2','Completion history'),...all.map(d=>{const g=el('div'),ph=el('div',undefined,'photos');ph.append(...tasks.filter(t=>d in t.days).map(t=>card(t,d,t.name)));g.append(el('h3',nice(d)),ph);return g}));
@@ -153,7 +162,7 @@ function render(){
 }
 function detail(){
   const t=tasks.find(x=>x.id===openId),days=Object.keys(t.days).sort().reverse();
-  $('dName').textContent=t.name;$('rename').value=t.name;week(t);$('stats').textContent='Current streak: '+streak(t)+'. Completed all time: '+days.length+'.';
+  $('dName').textContent=t.name;$('rename').value=t.name;$('link').value=t.link||'';$('preset').value='';$('linkMsg').textContent='';week(t);$('stats').textContent='Current streak: '+streak(t)+'. Completed all time: '+days.length+'.';
   chart($('dGraph'),[...Array(14)].map((_,i)=>dayKey(i-13) in t.days?1:0),1);
   $('dPhotos').replaceChildren(...days.map(d=>card(t,d,nice(d))));
 }
@@ -234,11 +243,18 @@ function party(n){
   const tick=now=>{const k=Math.max(0,Math.min(1,(now-t0)/800));$('sNum').textContent=Math.max(1,Math.round(k*n))+'-day streak!';if(k<1)requestAnimationFrame(tick)};
   requestAnimationFrame(tick);
 }
+$('preset').onchange=()=>{if($('preset').value)$('link').value=$('preset').value};
+$('linkB').onclick=()=>{
+  const t=tasks.find(x=>x.id===openId);let u=$('link').value.trim();if(!t)return;
+  if(u&&!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;
+  if(u&&!/^https:\/\//i.test(u))return $('linkMsg').textContent='Use a web address starting with https://';
+  t.link=u;$('link').value=u;save();$('linkMsg').textContent=u?'Link saved.':'Link removed.';
+};
 function start(saved){
   if(db){const f=db.transaction('s').objectStore('s').get('face');f.onsuccess=()=>showFace(f.result)}
   let old=[];try{old=JSON.parse(localStorage.getItem('tasks'))||[]}catch(e){}
   tasks=saved||old.map((t,i)=>({id:'old'+i,name:t.name,days:Object.fromEntries(t.days.map((d,j)=>[d.split('-').map(p=>p.padStart(2,'0')).join('-'),j===t.days.length-1&&t.photo||'']))}));
-  $('name').disabled=$('add').disabled=false;render();
+  $('name').disabled=$('add').disabled=false;render();window.onSaved&&onSaved();
   const top=[...tasks].sort((a,b)=>streak(b)-streak(a))[0],n=top?streak(top):0;
   if(n){$('sNum').textContent=n+'-day streak!';$('sText').textContent=top.name;$('streakD').showModal();party(n)}
 }
@@ -249,4 +265,48 @@ try{
   r.onerror=fail;
   r.onsuccess=()=>{db=r.result;const g=db.transaction('s').objectStore('s').get('tasks');g.onsuccess=()=>start(g.result);g.onerror=fail};
 }catch(e){fail()}
+</script><script>
+(()=>{
+const msg=t=>$('fmsg').textContent=t;
+if(!window.supabase){msg('Friends needs an internet connection. Reload to try again.');return}
+const sb=supabase.createClient('https://avttesgnwdgjzxtagfcj.supabase.co','sb_publishable_jbU_Vh-ZPsKi20ye5wjkaQ_VuVmhhzd');
+let user,timer;
+const monday=()=>dayKey(-((new Date().getDay()+6)%7));
+function score(){
+  let due=0,done=0;
+  for(let i=-((new Date().getDay()+6)%7);i<=0;i++){const k=dayKey(i);for(const t of tasks){
+    const made=/^\d{13}/.test(t.id)?new Date(+t.id.slice(0,13)):null;
+    const early=made&&k<made.getFullYear()+'-'+pad(made.getMonth()+1)+'-'+pad(made.getDate());
+    if(k in t.days){due++;done++}else if(!early&&planned(t,k))due++}}
+  return due?Math.round(done/due*100):0;
+}
+async function sync(){
+  if(!user||!db)return;
+  const me=await sb.rpc('save_me',{p_name:user.user_metadata.name||'Friend',p_score:score(),p_week:monday()});
+  if(me.error)return msg(me.error.message);
+  $('mycode').textContent=me.data;
+  const {data,error}=await sb.rpc('leaderboard',{p_week:monday()});
+  if(error)return msg(error.message);
+  $('board').replaceChildren(...data.map((p,i)=>{
+    const li=el('li',undefined,'row');li.append(el('span',(i+1)+'. '+p.name+(p.id===user.id?' (you)':'')),el('b',p.score+'%'));
+    if(p.id!==user.id){const x=el('button','Remove');x.onclick=async()=>{if(x.textContent==='Remove'){x.textContent='Confirm';return}await sb.rpc('remove_friend',{p_id:p.id});sync()};li.append(x)}
+    return li}));
+}
+window.onSaved=()=>{clearTimeout(timer);timer=setTimeout(sync,500)};
+sb.auth.onAuthStateChange((_,session)=>{user=session&&session.user;$('auth').hidden=!!user;$('social').hidden=!user;onSaved()});
+async function auth(isNew){
+  const email=$('femail').value.trim(),password=$('fpass').value,name=$('fname').value.trim();
+  if(isNew&&!name)return msg('Add a nickname first.');
+  msg('Please wait…');
+  const {data,error}=isNew?await sb.auth.signUp({email,password,options:{data:{name}}}):await sb.auth.signInWithPassword({email,password});
+  msg(error?error.message:data.session?'':'Turn off Confirm email in Supabase, then try again.');
+}
+$('signin').onclick=()=>auth(false);$('signup').onclick=()=>auth(true);
+$('signout').onclick=()=>sb.auth.signOut();
+$('addf').onclick=async()=>{
+  const {data,error}=await sb.rpc('add_friend',{p_code:$('fcode').value.trim().toUpperCase()});
+  msg(error?error.message:data?'Friend added.':'No one found with that code.');$('fcode').value='';sync();
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)onSaved()});
+})();
 </script></body></html>
