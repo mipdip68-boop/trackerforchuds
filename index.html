@@ -57,12 +57,13 @@ dialog>img,#preview{width:100%;max-height:60vh;object-fit:contain}
 <div id="history" hidden></div><div id="calendar" hidden><div class="row"><button id="prev" aria-label="Previous month">‹</button><b id="month"></b><button id="next" aria-label="Next month">›</button></div><div id="cal" class="cal"></div><small>Darker days mean more tasks done.</small></div></section>
 <section><h2>Friends</h2><small id="fmsg" role="status"></small>
 <div id="auth" class="stack"><input id="fname" placeholder="Nickname (new accounts)" maxlength="30"><input id="femail" type="email" placeholder="Email" autocomplete="email"><input id="fpass" type="password" placeholder="Password (6+ characters)"><button id="signin" class="primary">Sign in</button><button id="signup">Create account</button></div>
-<div id="social" hidden><p>Your friend code: <b id="mycode"></b></p><div class="row"><input id="fcode" placeholder="Friend’s code" aria-label="Friend’s code" maxlength="8"><button id="addf" class="primary">Add friend</button></div><h3>This week’s leaderboard</h3><ul id="board"></ul><button id="signout">Sign out</button></div></section>
+<div id="social" hidden><p>Your friend code: <b id="mycode"></b></p><p><label><input type="checkbox" id="share" style="min-height:0"> Share my photos and their task names with friends (last 30 days)</label></p><div class="row"><input id="fcode" placeholder="Friend’s code" aria-label="Friend’s code" maxlength="8"><button id="addf" class="primary">Add friend</button></div><h3>This week’s leaderboard</h3><ul id="board"></ul><button id="signout">Sign out</button></div></section>
 <section><h3>Backup</h3><div class="row"><button id="backup">Save backup</button><button id="restore">Restore backup</button></div><small id="bmsg" role="status">Your history is saved on this device only.</small></section><input id="file" type="file" accept=".json,application/json" hidden>
 <p style="text-align:center"><a href="https://www.ea.com/ea-sports-fc/ultimate-team/web-app/" target="_blank" rel="noopener" style="display:inline-block;padding:.75rem 1rem;color:var(--accent);font-weight:600">Open the EA FC Web App</a></p>
 </main>
 <input id="camera" type="file" accept="image/*" hidden>
 <dialog id="streakD"><div class="flame" aria-hidden="true">🔥</div><h2 id="sNum"></h2><p id="sText"></p><button class="close primary">Keep it going</button></dialog>
+<dialog id="friendD"><div class="row"><h2 id="frName"></h2><button class="close" aria-label="Close">×</button></div><div id="frBody"></div></dialog>
 <dialog id="snapD"><div class="row"><h2>Save photo</h2><button class="close" aria-label="Close">×</button></div><img id="preview" alt="Photo ready to attach"><label for="assign">Which task is this for?</label><select id="assign"></select><button id="flip">Flip photo</button> <button id="save" class="primary">Save photo</button></dialog>
 <dialog id="taskD"><div class="row"><h2 id="dName"></h2><button class="close" aria-label="Close">×</button></div><p id="stats"></p><div class="row"><input id="rename" maxlength="60" aria-label="Task name"><button id="renameB">Rename</button></div><h3>App link</h3><div class="row"><select id="preset" aria-label="Choose an app"><option value="">Choose app</option><option value="https://www.strava.com">Strava</option><option value="https://www.duolingo.com">Duolingo</option><option value="https://open.spotify.com">Spotify</option><option value="https://www.youtube.com">YouTube</option></select><input id="link" type="url" aria-label="Link address" placeholder="https://"><button id="linkB">Save</button></div><small id="linkMsg" role="status"></small>
 <h3>Planned days</h3><div id="week" class="week"></div><small>Untap a day to make it a rest day. Rest days don’t break your streak.</small><h3>Last 14 days</h3><div id="dGraph" class="chart" role="img"></div><div class="row muted"><span class="start"></span><span>Today</span></div><h3>Photo history</h3><div id="dPhotos" class="photos"></div><p><button id="del" class="danger">Delete task</button></p></dialog>
@@ -289,11 +290,51 @@ async function sync(){
   if(error)return msg(error.message);
   $('board').replaceChildren(...data.map((p,i)=>{
     const li=el('li',undefined,'row');li.append(el('span',(i+1)+'. '+p.name+(p.id===user.id?' (you)':'')),el('b',p.score+'%'));
-    if(p.id!==user.id){const x=el('button','Remove');x.onclick=async()=>{if(x.textContent==='Remove'){x.textContent='Confirm';return}await sb.rpc('remove_friend',{p_id:p.id});sync()};li.append(x)}
+    if(p.id!==user.id){const v=el('button','Photos');v.onclick=()=>show(p);li.append(v);const x=el('button','Remove');x.onclick=async()=>{if(x.textContent==='Remove'){x.textContent='Confirm';return}await sb.rpc('remove_friend',{p_id:p.id});sync()};li.append(x)}
     return li}));
 }
-window.onSaved=()=>{clearTimeout(timer);timer=setTimeout(sync,500)};
-sb.auth.onAuthStateChange((_,session)=>{user=session&&session.user;$('auth').hidden=!!user;$('social').hidden=!user;onSaved()});
+const shareKey=()=>'share_'+user.id;
+let busy=false,again=false;
+async function shareSync(){
+  if(!user||!db||!$('share').checked)return;
+  if(busy){again=true;return}
+  busy=true;
+  try{
+    const local=new Map(),from=dayKey(-29);
+    for(const t of tasks)for(const [d,p] of Object.entries(t.days))if(p&&d>=from&&d<=dayKey())local.set(d+'|'+t.id,{p_day:d,p_task_id:t.id,p_task:t.name.slice(0,60),p_photo:p});
+    const {data,error}=await sb.rpc('my_shares');
+    if(error)throw error;
+    for(const x of data){
+      const k=x.day+'|'+x.task_id,l=local.get(k);
+      if(!l){const res=await sb.rpc('unshare',{p_day:x.day,p_task_id:x.task_id});if(res.error)throw res.error}
+      else if(l.p_photo.length===x.size&&l.p_task===x.task)local.delete(k);
+    }
+    for(const row of local.values()){if(!$('share').checked)break;const res=await sb.rpc('share_photo',row);if(res.error)throw res.error}
+    if(!$('share').checked)await sb.rpc('unshare_all');
+  }catch(e){msg('Photos could not be shared: '+e.message)}
+  busy=false;
+  if(again){again=false;shareSync()}
+}
+$('share').onchange=async()=>{
+  try{localStorage.setItem(shareKey(),$('share').checked?'1':'')}catch(e){}
+  if($('share').checked)return shareSync();
+  const {error}=await sb.rpc('unshare_all');
+  msg(error?'Could not remove shared photos: '+error.message:'Your shared photos have been removed.');
+};
+async function show(p){
+  $('frName').textContent=p.name;$('frBody').replaceChildren(el('p','Loading…','muted'));$('friendD').showModal();
+  const {data,error}=await sb.rpc('friend_photos',{p_id:p.id});
+  if(error)return $('frBody').replaceChildren(el('p',error.message));
+  if(!data.length)return $('frBody').replaceChildren(el('p','No shared photos yet.','muted'));
+  const groups={};for(const x of data)(groups[x.day]=groups[x.day]||[]).push(x);
+  $('frBody').replaceChildren(...Object.keys(groups).sort().reverse().map(d=>{
+    const g=el('div'),ph=el('div',undefined,'photos');
+    for(const x of groups[d]){const f=el('figure'),img=el('img');f.style.margin=0;img.src=x.photo;img.alt=x.task;img.style.width='100%';f.append(img,el('small',x.task));ph.append(f)}
+    g.append(el('h3',d===dayKey()?'Today':nice(d)),ph);return g}));
+}
+window.onSaved=()=>{clearTimeout(timer);timer=setTimeout(()=>{sync();shareSync()},500)};
+sb.auth.onAuthStateChange((_,session)=>{user=session&&session.user;$('auth').hidden=!!user;$('social').hidden=!user;
+  let on='';try{on=user&&localStorage.getItem(shareKey())}catch(e){}$('share').checked=!!on;onSaved()});
 async function auth(isNew){
   const email=$('femail').value.trim(),password=$('fpass').value,name=$('fname').value.trim();
   if(isNew&&!name)return msg('Add a nickname first.');
