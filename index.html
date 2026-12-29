@@ -13,6 +13,12 @@
 #legend{display:flex;flex-wrap:wrap;gap:.25rem .8rem;font-size:.85rem;overflow-wrap:anywhere}#legend b{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
 .pager{text-align:center;margin:.5rem 0}.pager button{min-height:36px;font-size:.85rem}
 .cal,.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:.5rem 0;text-align:center}.cal span{padding:.5rem 0;border-radius:8px;position:relative;isolation:isolate}.cal i{position:absolute;inset:0;border-radius:8px;background:var(--accent);z-index:-1}.cal .now{box-shadow:0 0 0 2px var(--accent)}.week button{padding:0;font-size:.8rem}#rename{flex:1;min-width:0}
+#streakD{text-align:center;width:min(100% - 3rem,20rem);padding:1.5rem}#streakD[open]{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}.flame{font-size:5rem;animation:bounce 1s ease-in-out infinite alternate}
+@keyframes pop{from{transform:scale(.2) rotate(-12deg);opacity:0}}@keyframes bounce{to{transform:translateY(-14px) scale(1.3) rotate(8deg);filter:drop-shadow(0 0 22px #ff7a00)}}
+#streakD{overflow:hidden;border:3px solid #ff7a00}#streakD::backdrop{background:#000b}#sNum{font-size:2.4rem;color:#ff7a00}
+.bit{position:absolute;top:-12px;width:8px;height:14px;pointer-events:none;animation:fall 1.8s ease-in forwards}@keyframes fall{to{transform:translateY(420px) rotate(720deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.bit{display:none}}
+@media(prefers-reduced-motion:reduce){#streakD[open],.flame{animation:none}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 main{max-width:42rem;margin:auto;padding:1rem .75rem 2rem}
@@ -22,7 +28,8 @@ button,input,select{font:inherit;min-height:44px;border:1px solid var(--line);bo
 section,header{background:var(--surface);border-radius:20px;padding:1.25rem;margin-bottom:.9rem;box-shadow:0 0 0 1px var(--line)}
 button{border-radius:99px!important;font-weight:600}h1{font-size:2rem;margin-bottom:.75rem}h2{font-size:1.45rem}#notice:empty{display:none}
 .hero{display:flex;gap:.5rem;margin:.75rem 0}.tile{flex:1;background:var(--light);border-radius:16px;padding:.6rem;text-align:center}.tile b{display:block;font-size:2rem;color:var(--accent)}
-#ring{width:92px;height:92px;flex:none;border-radius:50%;display:grid;place-items:center}#ring span{width:70px;height:70px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-weight:700}
+#ring{width:120px;height:120px;flex:none;border-radius:50%;display:grid;place-items:center;cursor:pointer}.hero{flex-wrap:wrap}#ring span{width:100px;height:100px;border-radius:50%;background:var(--surface) center/cover;display:grid;place-items:center;font-weight:700}
+#ring span.face{align-items:end;padding-bottom:4px;color:#fff;text-shadow:0 1px 4px #000,0 0 3px #000}
 #bar{flex-wrap:wrap}#bar #addRow{width:100%}#head #snap{width:100%;min-height:56px;font-size:1.15rem}
 #list li{padding:.75rem 0}#list .link{border-radius:10px!important;padding-left:0;background:none;color:var(--ink)}
 .area svg{display:block;width:100%;height:280px;margin:.75rem 0;overflow:visible}
@@ -41,16 +48,17 @@ dialog>img,#preview{width:100%;max-height:60vh;object-fit:contain}
 #assign{width:100%;margin:.5rem 0}
 .danger,#notice{color:var(--danger)}
 </style></head><body><main>
-<header id="head"><h1 id="title">Add a task</h1><p id="notice" role="status"></p><div class="row" id="addRow"><input id="name" placeholder="Task name" aria-label="Task name" maxlength="60" disabled><button id="add" class="primary" disabled>Add task</button></div></header>
-<section id="progress" hidden><h2>Overall progress</h2><div class="hero"><div id="ring"><span id="pct"></span></div><div class="tile"><b id="total"></b><small>done in 14 days</small></div><div class="tile"><b id="best"></b><small>best current streak</small></div></div><div class="slides" id="slides"><div><div id="graph" class="area" role="img"></div></div><div><div id="lines" class="lines" role="img"></div><div id="legend"></div><small>Days done in the past 7 days, from 0 to 7</small></div></div><div class="pager"><button data-slide="0" aria-pressed="true">Total</button> <button data-slide="1" aria-pressed="false">By task</button></div><div class="row muted"><span class="start"></span><span>Today</span></div></section>
+<header id="head"><small id="now"></small><h1 id="title">Add a task</h1><p id="notice" role="status"></p><div class="row" id="addRow"><input id="name" placeholder="Task name" aria-label="Task name" maxlength="60" disabled><button id="add" class="primary" disabled>Add task</button></div></header>
+<section id="progress" hidden><h2>Overall progress</h2><div class="hero"><div id="ring" role="button" tabindex="0" aria-label="Choose a picture for the circle"><span id="pct"></span></div><input id="faceIn" type="file" accept="image/*" hidden><div class="tile"><b id="total"></b><small>done in 14 days</small></div><div class="tile"><b id="best"></b><small>best current streak</small></div></div><div class="slides" id="slides"><div><div id="graph" class="area" role="img"></div></div><div><div id="lines" class="lines" role="img"></div><div id="legend"></div><small>Days done in the past 7 days, from 0 to 7</small></div></div><div class="pager"><button data-slide="0" aria-pressed="true">Total</button> <button data-slide="1" aria-pressed="false">By task</button></div><div class="row muted"><span class="start"></span><span>Today</span></div></section>
 <section><div class="row" id="bar"><div><button data-view="today">Today</button> <button data-view="history">History</button> <button data-view="calendar">Calendar</button></div><button id="snap" class="primary">Snap</button></div>
 <div id="today"><div class="row"><h2>Your tasks</h2><span id="sum" class="muted"></span></div><ul id="list"></ul></div>
 <div id="history" hidden></div><div id="calendar" hidden><div class="row"><button id="prev" aria-label="Previous month">‹</button><b id="month"></b><button id="next" aria-label="Next month">›</button></div><div id="cal" class="cal"></div><small>Darker days mean more tasks done.</small></div></section>
 <section><h3>Backup</h3><div class="row"><button id="backup">Save backup</button><button id="restore">Restore backup</button></div><small id="bmsg" role="status">Your history is saved on this device only.</small></section><input id="file" type="file" accept=".json,application/json" hidden>
 <p style="text-align:center"><a href="https://www.ea.com/ea-sports-fc/ultimate-team/web-app/" target="_blank" rel="noopener" style="display:inline-block;padding:.75rem 1rem;color:var(--accent);font-weight:600">Open the EA FC Web App</a></p>
 </main>
-<input id="camera" type="file" accept="image/*" capture="environment" hidden>
-<dialog id="snapD"><div class="row"><h2>Save photo</h2><button class="close" aria-label="Close">×</button></div><img id="preview" alt="Photo ready to attach"><label for="assign">Which task is this for?</label><select id="assign"></select><button id="save" class="primary">Save photo</button></dialog>
+<input id="camera" type="file" accept="image/*" hidden>
+<dialog id="streakD"><div class="flame" aria-hidden="true">🔥</div><h2 id="sNum"></h2><p id="sText"></p><button class="close primary">Keep it going</button></dialog>
+<dialog id="snapD"><div class="row"><h2>Save photo</h2><button class="close" aria-label="Close">×</button></div><img id="preview" alt="Photo ready to attach"><label for="assign">Which task is this for?</label><select id="assign"></select><button id="flip">Flip photo</button> <button id="save" class="primary">Save photo</button></dialog>
 <dialog id="taskD"><div class="row"><h2 id="dName"></h2><button class="close" aria-label="Close">×</button></div><p id="stats"></p><div class="row"><input id="rename" maxlength="60" aria-label="Task name"><button id="renameB">Rename</button></div><h3>Planned days</h3><div id="week" class="week"></div><small>Untap a day to make it a rest day. Rest days don’t break your streak.</small><h3>Last 14 days</h3><div id="dGraph" class="chart" role="img"></div><div class="row muted"><span class="start"></span><span>Today</span></div><h3>Photo history</h3><div id="dPhotos" class="photos"></div><p><button id="del" class="danger">Delete task</button></p></dialog>
 <dialog id="photoD"><div class="row"><h2 id="pName"></h2><button class="close" aria-label="Close">×</button></div><img id="full" alt=""><p id="pDate" class="muted"></p></dialog>
 <script>
@@ -117,14 +125,15 @@ function card(t,day,label){
   b.append(el('span',label+(p?'':' (no photo)')));return b;
 }
 function render(){
-  const today=dayKey();
+  const today=dayKey();shown=today;
+  $('now').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   document.querySelectorAll('[data-view]').forEach(b=>{const on=b.dataset.view===view;b.setAttribute('aria-pressed',on);$(b.dataset.view).hidden=!on});
   $('snap').disabled=!tasks.length;
   const due=tasks.filter(t=>planned(t,today)||today in t.days),doneN=tasks.filter(t=>today in t.days).length;
   $('sum').textContent=doneN+' of '+due.length+' done';calendar();
   const rank=t=>today in t.days?2:planned(t,today)?0:1;
   $('list').replaceChildren(...[...tasks].sort((a,b)=>rank(a)-rank(b)).map(t=>{
-    const li=el('li',undefined,'row'),name=el('button',t.name,'link'),done=today in t.days,a=el('button',done?'Done ✓':'Take photo');
+    const li=el('li',undefined,'row'),name=el('button',t.name,'link'),done=today in t.days,a=el('button',done?'Done ✓':'Add photo');
     name.append(el('small',streak(t)+'-day streak'+(planned(t,today)?'':' · rest day')));name.onclick=()=>{openId=t.id;$('del').textContent='Delete task';detail();$('taskD').showModal()};
     a.onclick=()=>{if(dayKey() in t.days){delete t.days[dayKey()];save()}else capture(t.id)};
     li.append(name,a);return li}));
@@ -162,6 +171,12 @@ $('camera').onchange=async()=>{
   URL.revokeObjectURL(url);
 };
 $('save').onclick=()=>{const t=tasks.find(x=>x.id===$('assign').value);if(!t)return $('assign').focus();t.days[captureDay]=pending;$('snapD').close();save()};
+$('flip').onclick=async()=>{
+  const img=new Image();img.src=pending;await img.decode();
+  const c=el('canvas');c.width=img.width;c.height=img.height;
+  const g=c.getContext('2d');g.translate(c.width,0);g.scale(-1,1);g.drawImage(img,0,0);
+  pending=c.toDataURL('image/jpeg',.85);$('preview').src=pending;
+};
 $('snap').onclick=()=>capture();
 function add(){const n=$('name').value.trim();if(!n)return;tasks.push({id:Date.now()+''+Math.random(),name:n,days:{}});$('name').value='';save()}
 $('add').onclick=add;$('name').onkeydown=e=>{if(e.key==='Enter')add()};
@@ -192,10 +207,40 @@ $('file').onchange=async()=>{
     const b=el('button','Replace');b.onclick=()=>{tasks=incoming;save();$('bmsg').textContent='Backup restored.'};$('bmsg').append(b);
   }catch(e){$('bmsg').textContent='That file is not a tracker backup.'}
 };
+function showFace(src){if(!src)return;$('pct').style.backgroundImage=`url(${src})`;$('pct').className='face'}
+$('ring').onclick=()=>{$('faceIn').value='';$('faceIn').click()};
+$('ring').onkeydown=e=>{if(e.key==='Enter')$('ring').onclick()};
+$('faceIn').onchange=async()=>{
+  const file=$('faceIn').files[0];if(!file||!db)return;
+  const url=URL.createObjectURL(file),img=new Image();
+  try{
+    img.src=url;await img.decode();
+    const s=Math.min(img.width,img.height),c=el('canvas');c.width=c.height=600;
+    c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)*.3,s,s,0,0,600,600);
+    const face=c.toDataURL('image/jpeg',.85);showFace(face);
+    db.transaction('s','readwrite').objectStore('s').put(face,'face');
+  }catch(e){$('notice').textContent='This picture could not be opened. Try another.'}
+  URL.revokeObjectURL(url);
+};
+let shown;
+const newDay=()=>{if(db&&shown&&shown!==dayKey())render()};
+document.addEventListener('visibilitychange',newDay);setInterval(newDay,60000);
+function party(n){
+  const box=$('streakD');
+  box.querySelectorAll('.bit').forEach(b=>b.remove());
+  for(let i=0;i<60;i++){const b=el('i',undefined,'bit');b.style.left=Math.random()*100+'%';b.style.background=['#ff2d75','#ffd60a','#0a84ff','#30d158','#af52de'][i%5];b.style.animationDelay=Math.random()*.8+'s';box.append(b)}
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const t0=performance.now();
+  const tick=now=>{const k=Math.max(0,Math.min(1,(now-t0)/800));$('sNum').textContent=Math.max(1,Math.round(k*n))+'-day streak!';if(k<1)requestAnimationFrame(tick)};
+  requestAnimationFrame(tick);
+}
 function start(saved){
+  if(db){const f=db.transaction('s').objectStore('s').get('face');f.onsuccess=()=>showFace(f.result)}
   let old=[];try{old=JSON.parse(localStorage.getItem('tasks'))||[]}catch(e){}
   tasks=saved||old.map((t,i)=>({id:'old'+i,name:t.name,days:Object.fromEntries(t.days.map((d,j)=>[d.split('-').map(p=>p.padStart(2,'0')).join('-'),j===t.days.length-1&&t.photo||'']))}));
   $('name').disabled=$('add').disabled=false;render();
+  const top=[...tasks].sort((a,b)=>streak(b)-streak(a))[0],n=top?streak(top):0;
+  if(n){$('sNum').textContent=n+'-day streak!';$('sText').textContent=top.name;$('streakD').showModal();party(n)}
 }
 function fail(){$('notice').textContent='Saved data could not be opened. Reload to try again.'}
 try{
