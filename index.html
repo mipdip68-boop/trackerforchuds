@@ -6,6 +6,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tracker">
 <meta name="theme-color" content="#0b1538">
 <meta name="claude:search" content="Track daily tasks with photos, see streaks and browse completion history. A phone-friendly habit tracker with 14-day progress graphs.">
@@ -157,6 +158,7 @@ main{padding-top:3.5rem}section,header,.trade,dialog,input,select{border-radius:
 #packD #stage{width:100%;height:100%;min-height:0;border-radius:0}
 #packD>.close{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(1rem + env(safe-area-inset-bottom,0px));min-width:8rem}
 #stage .pack,#stage .rip{scale:1.4}#stage .slam{width:min(290px,76vw)}#stage .slam .tc{width:100%}#stage .tag{font-size:1.2rem}
+#packD{height:100vh;height:100lvh;background:#2a9433}#packD::backdrop{background:#2a9433}#packD>.close{bottom:calc(1.25rem + env(safe-area-inset-bottom,0px))}
 </style></head><body><main>
 <header id="head"><small id="now"></small><h1 id="title">Add a task</h1><p id="notice" role="status"></p><div class="row" id="addRow"><input id="name" placeholder="Task name" aria-label="Task name" maxlength="60" disabled><button id="add" class="primary" disabled>Add task</button></div></header>
 <section id="progress" hidden><h2>Overall progress</h2><div class="hero"><div id="ring" role="button" tabindex="0" aria-label="Choose a picture for the circle"><span id="pct"></span></div><input id="faceIn" type="file" accept="image/*" hidden><div class="tile"><b id="total"></b><small>done in 14 days</small></div><div class="tile"><b id="best"></b><small>best current streak</small></div></div><div class="slides" id="slides"><div><div id="graph" class="area" role="img"></div></div><div><div id="lines" class="lines" role="img"></div><div id="legend"></div><small>Days done in the past 7 days, from 0 to 7</small></div></div><div class="pager"><button data-slide="0" aria-pressed="true">Total</button> <button data-slide="1" aria-pressed="false">By task</button></div><div class="row muted"><span class="start"></span><span>Today</span></div></section>
@@ -519,13 +521,13 @@ function roll(){
   return pick(i);
 }
 function stadium(){
-  const c=document.createElement('canvas');c.width=800;c.height=840;const g=c.getContext('2d');
+  const c=document.createElement('canvas');c.width=800;const H=c.height=Math.max(840,Math.round(800*tall())),dy=Math.round((H-840)*.45);const g=c.getContext('2d');
   const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0],mix=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
   const poly=(p,f)=>{g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();g.fillStyle=f;g.fill()};
   const line=(p,w,col)=>{g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.lineWidth=w;g.strokeStyle=col;g.stroke()};
   const grad=(y0,y1,...s)=>{const l=g.createLinearGradient(0,y0,0,y1);s.forEach((x,i)=>l.addColorStop(i/(s.length-1),x));return l};
   const glow=(x,y,r,col)=>{const l=g.createRadialGradient(x,y,0,x,y,r);l.addColorStop(0,col);l.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=l;g.fillRect(x-r,y-r,2*r,2*r)};
-  g.fillStyle=grad(0,420,'#1677d8','#bfe6ff');g.fillRect(0,0,800,840);
+  g.fillStyle=grad(0,420+dy,'#1677d8','#bfe6ff');g.fillRect(0,0,800,H);g.translate(0,dy);
   for(let n=0;n<9;n++){const x=rnd(0,800),y=rnd(10,170);for(let i=0;i<30;i++)glow(x+rnd(-60,60),y+rnd(-12,12),rnd(12,34),'rgba(255,255,255,.4)')}
   for(const [x,top] of [[55,55],[205,15],[595,15],[745,55]]){
     const lean=(400-x)*.04;
@@ -551,10 +553,10 @@ function stadium(){
   for(const [x,y,h] of [[55,190,190],[135,235,135],[255,245,95],[545,245,95],[665,235,135],[745,190,190]]){
     const w=h*.22;poly([[x-w,y],[x+w,y],[x+w,y+h],[x,y+h-12],[x-w,y+h]],'#ffd60a');
     for(let i=1;i<4;i+=2)g.fillStyle='#111',g.fillRect(x-w,y+h*i/5,w*2,h/5);line([[x-w-3,y],[x+w+3,y]],3,'#ddd')}
-  poly([[190,430],[610,430],[830,560],[830,840],[-30,840],[-30,560]],grad(430,840,'#35a83a','#4fd04a','#1f8a2c'));
+  poly([[190,430],[610,430],[830,560],[830,H-dy],[-30,H-dy],[-30,560]],grad(430,840,'#35a83a','#4fd04a','#1f8a2c'));
   const P=(x,z)=>[400+620*x/z,390+2500/z];
   for(let z=5,i=0;z<62;z*=1.22,i++)if(i%2)poly([P(-60,z),P(60,z),P(60,z*1.22),P(-60,z*1.22)],'#b6ff8a30');
-  for(let i=0;i<15000;i++){const y=rnd(434,840),k=(y-420)/420;g.fillStyle=pick(['#0d5a1c66','#a6f57a55','#2f9a3666']);g.fillRect(rnd(0,800),y,1+k*1.5,2+7*k)}
+  for(let i=0;i<(H-dy-434)*37;i++){const y=rnd(434,H-dy),k=(y-420)/420;g.fillStyle=pick(['#0d5a1c66','#a6f57a55','#2f9a3666']);g.fillRect(rnd(0,800),y,1+k*1.5,2+7*k)}
   line([P(-30,55),P(30,55)],3,'#fffd');line([P(-30,13),P(30,13)],5,'#fffd');line([P(-14,55),P(-12,40),P(12,40),P(14,55)],3,'#fffd');
   line(Array.from({length:61},(_,i)=>P(7*Math.cos(i/9.55),20+7*Math.sin(i/9.55))),4,'#fffd');
   for(let i=0;i<10;i++){g.fillStyle=i%2?'#111':'#ffd60a';g.fillRect(190+i*42,416,42,16)}
@@ -568,7 +570,9 @@ function stadium(){
   c.className='fx bg';return c;
 }
 let art;
-const backdrop=()=>art||(art=stadium());
+const tall=()=>{const h=navigator.standalone?screen.height:innerHeight;return h/innerWidth};
+let shape;
+const backdrop=()=>{const k=tall().toFixed(2);if(k!==shape){shape=k;art=stadium();sky&&sky.remove();sky=null}return art};
 let ac;
 document.addEventListener('pointerdown',()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}});
 function tone(f,at,len,vol,type='triangle',to){if(!ac)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+len);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
@@ -589,9 +593,9 @@ function effects(stage){
 let sky;
 function aerial(){
   if(sky)return sky;
-  const c=el('canvas',undefined,'fx aerial');c.width=800;c.height=840;const g=c.getContext('2d');
+  const c=el('canvas',undefined,'fx aerial');c.width=800;const H=c.height=Math.max(840,Math.round(800*tall()));const g=c.getContext('2d');
   const box=(x,y,w,h,f,rad=0)=>{g.fillStyle=f;g.beginPath();g.roundRect?g.roundRect(x,y,w,h,rad):g.rect(x,y,w,h);g.fill()};
-  box(0,0,800,840,'#0a1020');
+  box(0,0,800,H,'#0a1020');for(let i=0;i<(H-840)*1.2;i++)box(Math.random()*800,Math.random()*H,2,2,'#9db8ff');g.translate(0,(H-840)/2);
   for(let i=0;i<900;i++)box(Math.random()*800,Math.random()*840,2,2,['#ffd98a','#9db8ff','#445'][i%3]);
   box(130,140,540,560,'#8d94a3',60);box(150,160,500,520,'#2a2a22',45);
   for(let i=0;i<9000;i++)box(160+Math.random()*480,170+Math.random()*500,4,4,Math.random()<.75?'#ffd60a':'#222');
@@ -638,7 +642,7 @@ function reveal(c){
 $('open').onclick=()=>{
   if(!left())return;
   if(!C.pool.some(c=>c.r===0))return say('Make at least one Common card first.');
-  say('');const p=el('button','','pack');stop();$('stage').classList.add('intro');$('stage').replaceChildren(...scene(),aerial(),p);tone(600,0,3.2,.12,'sine',60);
+  say('');const p=el('button','','pack');stop();$('packD').style.height=navigator.standalone&&innerHeight>innerWidth?screen.height+'px':'';$('stage').classList.add('intro');$('stage').replaceChildren(...scene(),aerial(),p);tone(600,0,3.2,.12,'sine',60);
   [0,.5,1,1.5].forEach((t,i)=>tone(90+i*40,t+3.4,.35,.2,'square'));$('packD').showModal();
   let x0=null,done=false;
   const go=()=>{
